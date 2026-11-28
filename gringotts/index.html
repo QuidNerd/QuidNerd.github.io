@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="../neo.css?v=traverse-10">
 <script src="../neo-transition.js?v=traverse-10"></script>
 <script src="../neo-motion.js?v=traverse-10"></script>
+<script src="../neo-select.js"></script>
 <style>
 /* page-specific — shared chrome lives in ../neo.css (width, selection, etc).
    Colour roles on this page: yellow = you type here, black = the answer.
@@ -105,7 +106,8 @@
 }
 .bean-rows td { padding: 9px 0; border-top: 1px dashed var(--rule-strong); }
 .bean-rows td:last-child, .bean-rows th:last-child { text-align: right; }
-.bean-rows td:first-child, .bean-rows th:first-child { width: 38%; }
+.bean-rows td:first-child, .bean-rows th:first-child { width: 30%; }
+.bean-rows td:nth-child(2), .bean-rows th:nth-child(2) { padding-right: 12px; }
 .bean-rows th, .bean-rows td { white-space: nowrap; }
 .bean-rows tr.is-past td { color: var(--ink-dim); }
 .bean-rows tr.is-next td { font-weight: 700; }
@@ -123,6 +125,18 @@
   font-family: var(--font-display); font-weight: 800; font-stretch: 72%;
   font-size: clamp(3rem, 7vw, 4.6rem); line-height: 0.95; margin-top: 6px;
 }
+.bean-next-alt { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); margin-top: 6px; }
+.bean-zone-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 18px 0 0; }
+/* the dropdown fills the row (capped on wide screens) and its menu matches
+   the button's width, wrapping long names instead of running off a phone */
+.bean-zone-pick .neo-select { flex: 1 1 260px; max-width: 420px; }
+.bean-zone-pick .neo-select-btn { width: 100%; }
+.bean-zone-pick .neo-select-list { width: 100%; }
+.bean-zone-pick .neo-select-option { white-space: normal; }
+.bean-zone-pick label {
+  font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--ink-dim); font-weight: 700;
+}
 .bean-next-in { font-family: var(--font-mono); font-size: 0.9rem; margin-top: 4px; }
 .bean-bar { height: 10px; background: rgba(0,0,0,0.12); border-radius: 5px; overflow: hidden; margin-top: 14px; }
 .bean-bar i { display: block; height: 100%; width: 0; background: var(--black); transition: width 1s linear; }
@@ -132,6 +146,44 @@
   .bean-next { margin-top: 0; }
   .bean-card { padding: 20px 16px 16px; }
   .bean-rows { font-size: 0.86rem; }
+}
+
+/* THE DEADLINE CALCULATOR — same parts as the two calculators, tucked under
+   the bean clock with a rule above so it still reads as its own thing */
+.ddl-block { margin-top: 52px; padding-top: 40px; border-top: 1px dashed var(--rule-strong); }
+@media (min-width: 1100px) {
+  .ddl-block {
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    column-gap: 32px; align-items: start;
+  }
+  .ddl-block > * { grid-column: 1 / -1; }
+  .ddl-block > .rate-note { grid-column: 1; grid-row: 3; }
+  .ddl-block > .surface { grid-column: 1; grid-row: 4; margin-bottom: 0; }
+  .ddl-block > .result { grid-column: 2; grid-row: 3 / span 2; align-self: stretch; margin-top: 0; }
+}
+@media (max-width: 760px) { .ddl-block { margin-top: 40px; padding-top: 32px; } }
+/* the custom-zone part: a smaller heading inside the same block */
+.ddl-custom { margin-top: 36px; padding-top: 28px; border-top: 1px dashed var(--rule-strong); }
+.ddl-sub-title {
+  font-family: var(--font-display); font-weight: 800; font-stretch: 72%;
+  font-size: 1.3rem; text-transform: uppercase; letter-spacing: 0; margin: 0 0 8px;
+}
+.field input[type="time"] { width: 130px; font-size: 0.95rem; }
+/* the zone menu has to hang out of the input box, which clips by default */
+.ddl-custom .surface-headed { overflow: visible; position: relative; z-index: 5; }
+.ddc-zone { flex: 1 1 240px; min-width: 0; }
+.ddc-zone .neo-select { display: block; width: 100%; max-width: 360px; }
+.ddc-zone .neo-select-btn { width: 100%; padding: 9px 12px; }
+.ddc-zone .neo-select-list { width: 100%; }
+.ddc-zone .neo-select-option { white-space: normal; }
+@media (min-width: 1100px) {
+  .ddl-custom {
+    display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    column-gap: 32px; align-items: start;
+  }
+  .ddl-custom > * { grid-column: 1 / -1; }
+  .ddl-custom > .surface { grid-column: 1; grid-row: 3; margin-bottom: 0; }
+  .ddl-custom > .result { grid-column: 2; grid-row: 3; align-self: stretch; margin-top: 0; }
 }
 
 /* Wide screens: the converter and the planner each sit on two columns, the
@@ -278,28 +330,115 @@
       <div class="block-head">
         <h2 class="block-title">The Bean Clock</h2>
       </div>
-      <p class="block-note">Every Flavour Beans locations refresh every 6 hours at 00:00, 06:00, 12:00, and 18:00 (EST/EDT, auto-adjusted for DST), shown below alongside the French time equivalent.</p>
+      <p class="block-note">beans drop every 6 hrs, 00:00 / 06:00 / 12:00 / 18:00 french time (with daylight saving time auto-handled), pick your time zone and this thingy will do the math so you don't have to</p>
+      <div class="bean-zone-pick">
+        <label for="bean-tz">Show times in</label>
+        <select id="bean-tz" onchange="beanSetZone(this.value)">
+          <option value="local">My device's time</option>
+          <option value="Pacific/Honolulu">Hawaii · HST (UTC−10)</option>
+          <option value="America/Anchorage">Alaska · AKST/AKDT (UTC−9/−8)</option>
+          <option value="America/Los_Angeles">Pacific · PST/PDT (UTC−8/−7)</option>
+          <option value="America/Phoenix">Arizona · MST (UTC−7, no DST)</option>
+          <option value="America/Denver">Mountain · MST/MDT (UTC−7/−6)</option>
+          <option value="America/Chicago">Central · CST/CDT (UTC−6/−5)</option>
+          <option value="America/New_York">Eastern · EST/EDT (UTC−5/−4)</option>
+          <option value="UTC">UTC (UTC+0)</option>
+          <option value="Europe/London">UK · GMT/BST (UTC+0/+1)</option>
+          <option value="Europe/Lisbon">Portugal · WET/WEST (UTC+0/+1)</option>
+          <option value="Europe/Athens">Eastern Europe · EET/EEST (UTC+2/+3)</option>
+          <option value="Europe/Istanbul">Turkey · TRT (UTC+3)</option>
+          <option value="Europe/Moscow">Moscow · MSK (UTC+3)</option>
+          <option value="Asia/Kolkata">India · IST (UTC+5:30)</option>
+          <option value="Asia/Dhaka">Bangladesh · Dhaka (UTC+6)</option>
+          <option value="Asia/Jakarta">Indonesia (Jakarta) · WIB (UTC+7)</option>
+          <option value="Asia/Singapore">Singapore · SGT (UTC+8)</option>
+          <option value="Asia/Manila">Philippines · PHT (UTC+8)</option>
+          <option value="Asia/Tokyo">Japan · JST (UTC+9)</option>
+          <option value="Australia/Darwin">Darwin · ACST (UTC+9:30)</option>
+          <option value="Australia/Adelaide">Adelaide · ACST/ACDT (UTC+9:30/+10:30)</option>
+          <option value="Australia/Brisbane">Brisbane · AEST (UTC+10)</option>
+          <option value="Australia/Sydney">Sydney / Melbourne · AEST/AEDT (UTC+10/+11)</option>
+          <option value="Pacific/Auckland">New Zealand · NZST/NZDT (UTC+12/+13)</option>
+        </select>
+      </div>
       <div class="bean-desk">
         <div class="bean-card bean-timetable">
           <span class="bean-clip" aria-hidden="true"></span>
-          <h3 class="bean-card-title">Bean timetable · <span id="bean-zone">EST</span></h3>
+          <h3 class="bean-card-title">Bean timetable · <span id="bean-zone-fr">CET</span></h3>
           <table class="bean-rows">
-            <thead><tr><th>Spawn</th><th>In France</th><th></th></tr></thead>
+            <thead><tr><th>France</th><th id="bean-col-zone">In EST</th><th></th></tr></thead>
             <tbody>
-              <tr data-h="0"><td>00:00</td><td class="bean-fr">--:--</td><td class="bean-mark"></td></tr>
-              <tr data-h="6"><td>06:00</td><td class="bean-fr">--:--</td><td class="bean-mark"></td></tr>
-              <tr data-h="12"><td>12:00</td><td class="bean-fr">--:--</td><td class="bean-mark"></td></tr>
-              <tr data-h="18"><td>18:00</td><td class="bean-fr">--:--</td><td class="bean-mark"></td></tr>
+              <tr data-h="0"><td>00:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
+              <tr data-h="6"><td>06:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
+              <tr data-h="12"><td>12:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
+              <tr data-h="18"><td>18:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
             </tbody>
           </table>
-          <p class="bean-now">now <span id="bean-now-est">--:--</span> · France <span id="bean-now-fr">--:--</span></p>
+          <p class="bean-now">now France <span id="bean-now-fr">--:--</span> · <span id="bean-now-alt">--:--</span></p>
         </div>
         <div class="bean-card bean-next">
           <div class="bean-next-label">Next spawn</div>
           <div class="bean-next-time" id="bean-next-time">--:--</div>
+          <div class="bean-next-alt" id="bean-next-alt">--</div>
           <div class="bean-next-in" id="bean-next-in">in --</div>
           <div class="bean-bar" role="progressbar" aria-label="Time since the last batch" aria-valuemin="0" aria-valuemax="100" id="bean-bar"><i id="bean-bar-fill"></i></div>
           <div class="bean-bar-caption" id="bean-bar-caption">--</div>
+        </div>
+      </div>
+
+      <!-- The AoE deadline calculator. Lives inside the bean clock page on
+           purpose: it is a div, not a .block, so neo-motion gives it no side
+           tab and it shows/hides along with the bean clock. -->
+      <div class="ddl-block" id="ddl">
+        <div class="block-head">
+          <h2 class="block-title">How long till the deadline</h2>
+        </div>
+        <p class="block-note">ok so this site has no sitemap, i just add whatever whenever it pops into my head, and this one genuinely had nowhere to go so congrats it lives under the bean clock now. as we all know (do we??) most errands around here are due at the end of some date in the last time zone on earth, so i made this stuff just so u can pop the date in and it will tell you how many days and hours you've got left</p>
+
+        <div class="rate-note">
+          <div class="line1">Last time zone on earth = <b>AoE</b> = <b>UTC−12</b></div>
+        </div>
+
+        <div class="surface surface-input surface-headed">
+          <div class="surface-head"><span class="head-mark">&#9654;</span> When's it due</div>
+          <div class="surface-body">
+          <div class="field-row">
+            <div class="field wide"><label>Deadline date</label><input type="date" id="ddl-date" oninput="calcDeadline()"></div>
+          </div>
+          </div>
+        </div>
+
+        <div class="result">
+          <div class="result-inner">
+            <div class="result-tag" id="ddl-tag">You've got</div>
+            <div class="headline" id="ddl-result">Pick a date</div>
+            <div class="date-line" id="ddl-when"></div>
+          </div>
+        </div>
+
+        <!-- the side quest: same countdown, but the staff picked the zone -->
+        <div class="ddl-custom" id="ddl-custom">
+          <h3 class="ddl-sub-title">Wait, my staff made up their own time zone</h3>
+          <p class="block-note">oh but SOME staff are free spirits and like to define their own time zone (respectfully, why), so if your errand says something like "due 18:00 EST" or "midnight UTC+3" just throw it in here and let the math happen</p>
+
+          <div class="surface surface-input surface-headed">
+            <div class="surface-head"><span class="head-mark">&#9654;</span> What the staff said</div>
+            <div class="surface-body">
+            <div class="field-row">
+              <div class="field wide"><label>Date</label><input type="date" id="ddc-date" oninput="calcCustomDeadline()"></div>
+              <div class="field"><label>Time</label><input type="time" id="ddc-time" value="23:59" oninput="calcCustomDeadline()"></div>
+              <div class="field ddc-zone"><label for="ddc-zone">Their time zone</label><select id="ddc-zone" onchange="calcCustomDeadline()"></select></div>
+            </div>
+            </div>
+          </div>
+
+          <div class="result">
+            <div class="result-inner">
+              <div class="result-tag" id="ddc-tag">You've got</div>
+              <div class="headline" id="ddc-result">Pick a date</div>
+              <div class="date-line" id="ddc-when"></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -418,35 +557,91 @@ if (toolTarget) {
 }
 
 // ==================== BEAN CLOCK ====================
-// Spawn grid is anchored to Toronto's wall-clock time (00/06/12/18), which
-// auto-shifts between EST and EDT with real-world DST. no hardcoded offset.
-const BEAN_SPAWN_HOURS_LOCAL = [0, 6, 12, 18];
+// Spawn grid is anchored to French wall-clock time (00/06/12/18), which
+// auto-shifts between CET and CEST with real-world DST. no hardcoded offset.
+// The second column converts each spawn into the zone picked in the dropdown
+// (default Eastern, which follows EST/EDT on its own).
+const BEAN_SPAWN_HOURS_FR = [0, 6, 12, 18];
+const BEAN_FR_ZONE = 'Europe/Paris';
+// key bumped when the default moved from Eastern to the device's own zone
+const BEAN_TZ_KEY = 'bean-clock-tz-v2';
+let beanAltZone = 'local';
+let BEAN_LOCAL_TZ = '';
+try { BEAN_LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+try { const saved = localStorage.getItem(BEAN_TZ_KEY); if (saved) beanAltZone = saved; } catch (e) {}
 
 function beanPad(n) { return String(n).padStart(2, '0'); }
 
-// Returns { y, mo, da, h, mi, s, wallMs, offsetH } describing `date` as rendered in `timeZone`.
+// Returns { y, mo, da, h, mi, s, wallMs, offsetMin } describing `date` as rendered in `timeZone`.
 // y/mo/da/h/mi/s are reusable as UTC fields to do wall-clock arithmetic safely.
-// offsetH is the zone's current UTC offset in whole hours (derived, not read from ICU
+// offsetMin is the zone's UTC offset in minutes (derived, not read from ICU
 // abbreviations -- those are unreliable for European zones in "short" format).
 function beanZoneParts(date, timeZone) {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone, hour12: false,
+  const opts = {
+    hour12: false,
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', second: '2-digit'
-  });
+  };
+  if (timeZone !== 'local') opts.timeZone = timeZone;
   const map = {};
-  dtf.formatToParts(date).forEach(p => { map[p.type] = p.value; });
+  new Intl.DateTimeFormat('en-US', opts).formatToParts(date).forEach(p => { map[p.type] = p.value; });
   const y = Number(map.year), mo = Number(map.month) - 1, da = Number(map.day);
   const h = map.hour === '24' ? 0 : Number(map.hour);
   const mi = Number(map.minute), s = Number(map.second);
   const wallMs = Date.UTC(y, mo, da, h, mi, s);
-  const offsetH = Math.round((wallMs - date.getTime()) / 3600000);
-  return { y, mo, da, h, mi, s, wallMs, offsetH };
+  const offsetMin = Math.round((wallMs - Math.floor(date.getTime() / 1000) * 1000) / 60000);
+  return { y, mo, da, h, mi, s, wallMs, offsetMin };
 }
 
-function beanZoneLabel(timeZone, offsetH) {
-  if (timeZone === 'America/Toronto') return offsetH === -4 ? 'EDT' : 'EST';
-  return '';
+// Short label for a zone at a given offset. Named pairs where we know them,
+// otherwise a plain UTC±h.
+const BEAN_ZONE_NAMES = {
+  'Europe/Paris':        { 60: 'CET', 120: 'CEST' },
+  'America/New_York':    { [-300]: 'EST', [-240]: 'EDT' },
+  'America/Chicago':     { [-360]: 'CST', [-300]: 'CDT' },
+  'America/Denver':      { [-420]: 'MST', [-360]: 'MDT' },
+  'Pacific/Honolulu':    { [-600]: 'HST' },
+  'America/Anchorage':   { [-540]: 'AKST', [-480]: 'AKDT' },
+  'America/Los_Angeles': { [-480]: 'PST', [-420]: 'PDT' },
+  'America/Phoenix':     { [-420]: 'MST' },
+  'Europe/London':       { 0: 'GMT', 60: 'BST' },
+  'Europe/Lisbon':       { 0: 'WET', 60: 'WEST' },
+  'Europe/Athens':       { 120: 'EET', 180: 'EEST' },
+  'Europe/Istanbul':     { 180: 'TRT' },
+  'Europe/Moscow':       { 180: 'MSK' },
+  'UTC':                 { 0: 'UTC' },
+  'Asia/Kolkata':        { 330: 'IST' },
+  // Bangladesh also abbreviates to BST; spell it out so it can't be read as British Summer Time
+  'Asia/Dhaka':          { 360: 'Dhaka' },
+  'Asia/Jakarta':        { 420: 'WIB' },
+  'Asia/Singapore':      { 480: 'SGT' },
+  'Asia/Manila':         { 480: 'PHT' },
+  'Asia/Tokyo':          { 540: 'JST' },
+  'Australia/Darwin':    { 570: 'ACST' },
+  'Australia/Adelaide':  { 570: 'ACST', 630: 'ACDT' },
+  'Australia/Brisbane':  { 600: 'AEST' },
+  'Australia/Sydney':    { 600: 'AEST', 660: 'AEDT' },
+  'Pacific/Auckland':    { 720: 'NZST', 780: 'NZDT' }
+};
+// device zones that share a listed zone's rules, so they get its short name
+const BEAN_ZONE_ALIASES = {
+  'America/Toronto': 'America/New_York', 'America/Detroit': 'America/New_York', 'America/Montreal': 'America/New_York',
+  'America/Winnipeg': 'America/Chicago', 'America/Edmonton': 'America/Denver', 'America/Juneau': 'America/Anchorage', 'America/Boise': 'America/Denver',
+  'America/Vancouver': 'America/Los_Angeles', 'America/Tijuana': 'America/Los_Angeles',
+  'Etc/UTC': 'UTC', 'Etc/GMT': 'UTC', 'Europe/Dublin': 'Europe/London',
+  'Europe/Berlin': 'Europe/Paris', 'Europe/Madrid': 'Europe/Paris', 'Europe/Rome': 'Europe/Paris',
+  'Europe/Amsterdam': 'Europe/Paris', 'Europe/Brussels': 'Europe/Paris', 'Europe/Vienna': 'Europe/Paris',
+  'Europe/Zurich': 'Europe/Paris', 'Europe/Stockholm': 'Europe/Paris', 'Europe/Warsaw': 'Europe/Paris',
+  'Europe/Prague': 'Europe/Paris', 'Europe/Oslo': 'Europe/Paris', 'Europe/Copenhagen': 'Europe/Paris',
+  'Europe/Helsinki': 'Europe/Athens', 'Europe/Bucharest': 'Europe/Athens', 'Europe/Kiev': 'Europe/Athens', 'Europe/Kyiv': 'Europe/Athens',
+  'Asia/Calcutta': 'Asia/Kolkata', 'Australia/Melbourne': 'Australia/Sydney', 'Australia/Hobart': 'Australia/Sydney', 'Australia/Canberra': 'Australia/Sydney'
+};
+function beanZoneLabel(timeZone, offsetMin) {
+  if (timeZone === 'local') timeZone = BEAN_ZONE_ALIASES[BEAN_LOCAL_TZ] || BEAN_LOCAL_TZ;
+  const named = BEAN_ZONE_NAMES[timeZone];
+  if (named && named[offsetMin]) return named[offsetMin];
+  const sign = offsetMin < 0 ? '−' : '+', a = Math.abs(offsetMin);
+  return 'UTC' + sign + Math.floor(a / 60) + (a % 60 ? ':' + beanPad(a % 60) : '');
 }
 
 function beanFmtDuration(ms) {
@@ -455,40 +650,58 @@ function beanFmtDuration(ms) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+function beanSetZone(tz) {
+  beanAltZone = tz;
+  try { localStorage.setItem(BEAN_TZ_KEY, tz); } catch (e) {}
+  updateBeanClock();
+  if (typeof ddlTick === 'function') ddlTick();
+}
+
 function updateBeanClock() {
-  if (!document.getElementById('bean-now-est')) return;
+  if (!document.getElementById('bean-now-fr')) return;
   const now = new Date();
-  const toronto = beanZoneParts(now, 'America/Toronto');
-  const paris = beanZoneParts(now, 'Europe/Paris');
-  const zone = beanZoneLabel('America/Toronto', toronto.offsetH);
+  const fr = beanZoneParts(now, BEAN_FR_ZONE);
+  const frLabel = beanZoneLabel(BEAN_FR_ZONE, fr.offsetMin);
   const hm = (h, m) => beanPad(h) + ':' + beanPad(m);
+  const hmUTC = ms => { const d = new Date(ms); return hm(d.getUTCHours(), d.getUTCMinutes()); };
 
-  document.getElementById('bean-zone').textContent = zone;
-  document.getElementById('bean-now-est').textContent = hm(toronto.h, toronto.mi) + ' ' + zone;
-  document.getElementById('bean-now-fr').textContent = hm(paris.h, paris.mi);
+  // a French wall-clock instant (as a fake-UTC ms) -> wall-clock in the picked zone
+  const toAlt = frWallMs => {
+    const real = new Date(frWallMs - fr.offsetMin * 60000);
+    const p = beanZoneParts(real, beanAltZone);
+    const frDay = Math.floor(frWallMs / 86400000), altDay = Math.floor(p.wallMs / 86400000);
+    return { wallMs: p.wallMs, label: beanZoneLabel(beanAltZone, p.offsetMin), dayDiff: altDay - frDay };
+  };
+  const nowAlt = beanZoneParts(now, beanAltZone);
+  const altLabel = beanZoneLabel(beanAltZone, nowAlt.offsetMin);
 
-  // last and next spawn, as Toronto wall-clock times
+  document.getElementById('bean-zone-fr').textContent = frLabel;
+  document.getElementById('bean-col-zone').textContent = 'In ' + altLabel;
+  document.getElementById('bean-now-fr').textContent = hm(fr.h, fr.mi) + ' ' + frLabel;
+  document.getElementById('bean-now-alt').textContent = hm(nowAlt.h, nowAlt.mi) + ' ' + altLabel;
+
+  // last and next spawn, as French wall-clock times
   const candidates = [];
   for (let dOff = -1; dOff <= 1; dOff++) {
-    BEAN_SPAWN_HOURS_LOCAL.forEach(h => candidates.push(Date.UTC(toronto.y, toronto.mo, toronto.da + dOff, h, 0, 0)));
+    BEAN_SPAWN_HOURS_FR.forEach(h => candidates.push(Date.UTC(fr.y, fr.mo, fr.da + dOff, h, 0, 0)));
   }
   candidates.sort((a, b) => a - b);
   let last = null, next = null;
   candidates.forEach(c => {
-    if (c <= toronto.wallMs) last = c;
-    if (c > toronto.wallMs && next === null) next = c;
+    if (c <= fr.wallMs) last = c;
+    if (c > fr.wallMs && next === null) next = c;
   });
-  const lastD = new Date(last), nextD = new Date(next);
-  const nextH = nextD.getUTCHours();
+  const nextH = new Date(next).getUTCHours();
 
-  // the timetable: France time for each spawn, today's past ones stamped
-  const shift = paris.offsetH - toronto.offsetH;
-  const today = Date.UTC(toronto.y, toronto.mo, toronto.da);
+  // the timetable: each spawn in the picked zone, today's past ones stamped
+  const today = Date.UTC(fr.y, fr.mo, fr.da);
+  const dayTag = d => d === 0 ? '' : d < 0 ? ' −1d' : ' +1d';
   document.querySelectorAll('.bean-rows tbody tr').forEach(row => {
     const h = +row.dataset.h;
-    row.querySelector('.bean-fr').textContent = hm((h + shift + 24) % 24, 0);
+    const alt = toAlt(today + h * 3600000);
+    row.querySelector('.bean-alt').textContent = hmUTC(alt.wallMs) + dayTag(alt.dayDiff);
     const isNext = h === nextH;
-    const isPast = !isNext && today + h * 3600000 <= toronto.wallMs;
+    const isPast = !isNext && today + h * 3600000 <= fr.wallMs;
     row.classList.toggle('is-next', isNext);
     row.classList.toggle('is-past', isPast);
     const mark = row.querySelector('.bean-mark');
@@ -499,18 +712,147 @@ function updateBeanClock() {
     }
   });
 
-  // the next card
+  // the next card: French time big, picked zone underneath
+  const nextAlt = toAlt(next);
   document.getElementById('bean-next-time').textContent = hm(nextH, 0);
-  document.getElementById('bean-next-in').textContent = 'in ' + beanFmtDuration(next - toronto.wallMs);
-  const pct = Math.max(0, Math.min(100, (toronto.wallMs - last) / (next - last) * 100));
+  document.getElementById('bean-next-alt').textContent = frLabel + ' · ' + hmUTC(nextAlt.wallMs) + ' ' + nextAlt.label;
+  document.getElementById('bean-next-in').textContent = 'in ' + beanFmtDuration(next - fr.wallMs);
+  const pct = Math.max(0, Math.min(100, (fr.wallMs - last) / (next - last) * 100));
   document.getElementById('bean-bar-fill').style.width = pct.toFixed(1) + '%';
   document.getElementById('bean-bar').setAttribute('aria-valuenow', Math.round(pct));
+  const lastAlt = toAlt(last);
   document.getElementById('bean-bar-caption').textContent =
-    'last batch ' + hm(lastD.getUTCHours(), 0) + ', ' + beanFmtDuration(toronto.wallMs - last) + ' ago';
+    'last batch ' + hmUTC(last) + ' ' + frLabel + ' (' + hmUTC(lastAlt.wallMs) + ' ' + lastAlt.label + '), ' + beanFmtDuration(fr.wallMs - last) + ' ago';
 }
 
+(function () {
+  const sel = document.getElementById('bean-tz');
+  if (!sel) return;
+  if (![...sel.options].some(o => o.value === beanAltZone)) beanAltZone = 'local';
+  // name the device's zone in its option, e.g. "My device's time · EST (UTC−5)"
+  const localOpt = sel.querySelector('option[value="local"]');
+  if (localOpt) {
+    const off = beanZoneParts(new Date(), 'local').offsetMin;
+    const name = beanZoneLabel('local', off);
+    const utc = beanZoneLabel('', off);
+    localOpt.textContent = "My device's time · " + (name === utc ? name : name + ' (' + utc + ')');
+  }
+  sel.value = beanAltZone;
+  if (window.neoSelect) neoSelect.upgrade(sel);
+})();
 updateBeanClock();
 setInterval(updateBeanClock, 1000);
+
+// ==================== DEADLINE (AoE) ====================
+// "Due on date D" = 23:59:59 on D in UTC−12, the last zone to finish a day.
+// That instant is D at 23:59:59 + 12h in real UTC. Both calculators show the
+// result in whatever zone the bean clock dropdown is on, so there is one
+// "your time" setting for the whole page.
+function ddlRender(prefix, dueMs) {
+  const tag = document.getElementById(prefix + '-tag');
+  const res = document.getElementById(prefix + '-result');
+  const when = document.getElementById(prefix + '-when');
+  if (dueMs === null) {
+    tag.textContent = "You've got";
+    res.textContent = 'Pick a date';
+    when.textContent = '';
+    return;
+  }
+  let left = dueMs - Date.now();
+  const passed = left < 0;
+  left = Math.abs(left);
+  const days = Math.floor(left / 86400000);
+  const hrs = Math.floor(left / 3600000) % 24;
+  const mins = Math.floor(left / 60000) % 60;
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const span = days > 0 ? plural(days, 'day') + ' ' + plural(hrs, 'hr')
+             : hrs > 0 ? plural(hrs, 'hr') + ' ' + plural(mins, 'min')
+             : plural(mins, 'min');
+
+  // the deadline in the bean clock's zone
+  const p = beanZoneParts(new Date(dueMs), beanAltZone);
+  const label = beanZoneLabel(beanAltZone, p.offsetMin);
+  const yours = ddlFmt(p.wallMs) + ' ' + label;
+
+  if (passed) {
+    tag.textContent = 'Deadline was';
+    res.textContent = span + ' ago';
+    when.innerHTML = 'it closed <b>' + yours + '</b> your time';
+  } else {
+    tag.textContent = "You've got";
+    res.textContent = span;
+    when.innerHTML = 'closes <b>' + yours + '</b> your time';
+  }
+}
+
+// a fake-UTC wall-clock ms -> "Sun, Dec 6, 06:59"
+function ddlFmt(wallMs) {
+  return new Date(wallMs).toLocaleString('en-US', {
+    timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: false
+  });
+}
+
+function calcDeadline() {
+  const input = document.getElementById('ddl-date');
+  if (!input) return;
+  if (!input.value) { ddlRender('ddl', null); return; }
+  const [y, m, d] = input.value.split('-').map(Number);
+  const dueMs = Date.UTC(y, m - 1, d, 23, 59, 59) + 12 * 3600000;
+  ddlRender('ddl', dueMs);
+}
+
+// ---- the custom-zone one ----
+// Zone list: the bean clock's named zones (minus "my device", the staff's zone
+// is not your device), then every whole/half-hour fixed offset people actually
+// write, UTC−12 to UTC+14. Fixed offsets are stored as "fixed:<minutes>".
+const DDC_FIXED = [-720,-660,-600,-570,-540,-480,-420,-360,-300,-240,-210,-180,-120,-60,0,
+  60,120,180,210,240,270,300,330,345,360,390,420,480,525,540,570,600,630,660,720,765,780,840];
+function ddcFixedLabel(min) {
+  if (min === 0) return 'UTC+0';
+  const sign = min < 0 ? '−' : '+', a = Math.abs(min);
+  return 'UTC' + sign + Math.floor(a / 60) + (a % 60 ? ':' + beanPad(a % 60) : '');
+}
+(function () {
+  const sel = document.getElementById('ddc-zone');
+  const src = document.getElementById('bean-tz');
+  if (!sel || !src) return;
+  [...src.options].forEach(o => {
+    if (o.value === 'local') return;
+    sel.add(new Option(o.textContent, o.value));
+  });
+  const sep = new Option('— or just a raw UTC offset —', '');
+  sep.disabled = true;
+  sel.add(sep);
+  DDC_FIXED.forEach(min => sel.add(new Option(ddcFixedLabel(min) + (min === -720 ? ' (AoE)' : ''), 'fixed:' + min)));
+  sel.value = 'America/New_York';
+  if (window.neoSelect) neoSelect.upgrade(sel);
+})();
+
+// wall-clock time in zone `tz` -> real ms. Named zones may shift offset around
+// that moment (DST), so settle it with two passes.
+function ddcToInstant(wallMs, tz) {
+  if (tz.startsWith('fixed:')) return wallMs - Number(tz.slice(6)) * 60000;
+  let guess = wallMs;
+  for (let i = 0; i < 2; i++) guess = wallMs - beanZoneParts(new Date(guess), tz).offsetMin * 60000;
+  return guess;
+}
+
+function calcCustomDeadline() {
+  const dateEl = document.getElementById('ddc-date');
+  if (!dateEl) return;
+  if (!dateEl.value) { ddlRender('ddc', null); return; }
+  const [y, m, d] = dateEl.value.split('-').map(Number);
+  const [hh, mm] = (document.getElementById('ddc-time').value || '23:59').split(':').map(Number);
+  const tz = document.getElementById('ddc-zone').value || 'UTC';
+  const wallMs = Date.UTC(y, m - 1, d, hh, mm, 0);
+  ddlRender('ddc', ddcToInstant(wallMs, tz));
+}
+
+function ddlTick() { calcDeadline(); calcCustomDeadline(); }
+ddlTick();
+setInterval(ddlTick, 15000);
+
 </script>
 </body>
 </html>
