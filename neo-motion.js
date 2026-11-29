@@ -170,14 +170,19 @@
     bar.addEventListener('focusin', function () { bar.classList.remove('is-hidden'); });
   }
 
-  /* ---------- NO RIGHT CLICK ----------
-     The context menu is swapped for a little note by the cursor. Text
-     fields keep the real menu so pasting still works. */
+  /* ---------- NO RIGHT CLICK, NO COPY, NO INSPECT ----------
+     The context menu is swapped for a little note by the cursor, and so is
+     copying (Ctrl/Cmd+C, or Copy from the menu) and the inspector's keys.
+     Text fields keep the menu and copying, so the Tag Check boxes can still
+     be copied from and pasted into. */
+  var FIELD = 'input, textarea, select, [contenteditable]';
+  function inField(el) { return !!(el && el.closest && el.closest(FIELD)); }
   function noPeek() {
     var note = null;
-    document.addEventListener('contextmenu', function (e) {
-      if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
-      e.preventDefault();
+    /* where the cursor last was, for a copy from the keyboard */
+    var cx = innerWidth / 2, cy = innerHeight / 2;
+    document.addEventListener('pointermove', function (e) { cx = e.clientX; cy = e.clientY; }, { passive: true });
+    function show(px, py) {
       if (note) note.remove();
       note = document.createElement('div');
       note.className = 'no-peek';
@@ -186,9 +191,9 @@
       document.body.appendChild(note);
       /* sit just below-right of the cursor, flipped back inside the window */
       var w = note.offsetWidth, h = note.offsetHeight, pad = 12;
-      var x = e.clientX + 14, y = e.clientY + 16;
-      if (x + w > innerWidth - pad) x = e.clientX - w - 10;
-      if (y + h > innerHeight - pad) y = e.clientY - h - 12;
+      var x = px + 14, y = py + 16;
+      if (x + w > innerWidth - pad) x = px - w - 10;
+      if (y + h > innerHeight - pad) y = py - h - 12;
       note.style.left = Math.max(pad, x) + 'px';
       note.style.top = Math.max(pad, y) + 'px';
       var mine = note;
@@ -196,6 +201,38 @@
         mine.remove();
         if (note === mine) note = null;
       });
+    }
+    document.addEventListener('contextmenu', function (e) {
+      if (inField(e.target)) return;
+      e.preventDefault();
+      show(e.clientX, e.clientY);
+    });
+    /* the shortcuts: copy (cancelling the key cancels the copy), and the
+       inspector's and view source's. Those last are the browser's own: some
+       browsers (Chrome on a Mac, most of all) act on them before the page
+       hears of them, so this only catches what reaches the page. */
+    function peeking(e) {
+      // e.code, not e.key: Option turns the letter into another character
+      var k = (e.code || '').replace(/^Key/, ''), mod = e.ctrlKey || e.metaKey;
+      if (e.key === 'F12' || k === 'F12') return 'inspect';
+      if (mod && !e.altKey && !e.shiftKey && k === 'C') return 'copy';
+      if (mod && (e.shiftKey || e.altKey) && (k === 'I' || k === 'J' || k === 'C')) return 'inspect';
+      if (mod && !e.shiftKey && k === 'U') return 'inspect';   /* view source (Ctrl+U, Cmd+Opt+U) */
+      return null;
+    }
+    document.addEventListener('keydown', function (e) {
+      var what = peeking(e);
+      if (!what) return;
+      if (what === 'copy' && (inField(e.target) || inField(document.activeElement))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      show(cx, cy);
+    }, true);
+    /* and Copy from the browser's menu */
+    document.addEventListener('copy', function (e) {
+      if (inField(e.target) || inField(document.activeElement)) return;
+      e.preventDefault();
+      show(cx, cy);
     });
   }
 

@@ -405,8 +405,11 @@
 
   // Build and start the closing swing for a file of this shape, carrying
   // `content` (its paper) when there is one. Returns the hand-off state.
-  function flyClosed(s, content, parent) {
+  // `rise`: px the file still lies scrolled down by (see replayClose); the
+  // paper is made up to that much longer, so it fills the screen from there.
+  function flyClosed(s, content, parent, rise) {
     var box = s.box, tab = s.tab, colour = s.colour, target = null;
+    rise = rise || 0;
     try {
       var layout = JSON.parse(sessionStorage.getItem(HOME_KEY));
       if (layoutFits(layout)) {
@@ -419,7 +422,10 @@
     // A section with no tab of its own on home (Summoner's court; on a phone,
     // anything but each folder's first) closes into that folder's own tab.
     // It lands as itself, then home swaps it for the right one (arriveHome).
-    var swap = target && target.label !== s.label ? { label: s.label, colour: colour } : null;
+    // and in its own ink: on home that comes from a rule keyed to the
+    // sheet's written --pc (var(--pink)), which the stand-in cannot carry
+    var own = s.labels.find(function (l) { return l.active; });
+    var swap = target && target.label !== s.label ? { label: s.label, colour: colour, ink: own ? own.color : '' } : null;
     var state = { kind: 'close', time: Date.now(), source: s.url,
       label: target ? target.label : s.label, box: end, cover: target ? target.cover : colour, swap: swap };
     var stage = document.createElement('div');
@@ -427,6 +433,10 @@
     var flight = document.createElement('div');
     flight.className = 'file-flight';
     var length = Math.max(innerHeight - box.y + 160, innerWidth);
+    // no further than the paper goes, though: past its foot the window
+    // would show as a block of the section's colour where the desk should be
+    // (the innerWidth floor too: on a wide window it outruns a short page)
+    if (rise) length = Math.min(length + rise, box.height);
     setStyle(flight, { left: '0', top: '0', width: length + 'px', height: box.width + 'px',
       transform: 'translate(' + (box.x + box.width) + 'px,' + box.y + 'px) rotate(90deg)' });
     var windowEl = document.createElement('div');
@@ -451,7 +461,15 @@
     var cover = document.createElement('div');
     cover.className = 'file-flight-cover';
     setStyle(cover, { backgroundColor: colour, transform: 'rotateX(-180deg) translateZ(' + LIFT + ')' });
-    flight.appendChild(cover); stage.appendChild(flight); (parent || document.body).appendChild(stage);
+    flight.appendChild(cover);
+    // the glide up rides on a layer of its own, the swing keeps the flight's
+    var shift = null;
+    if (rise) {
+      shift = document.createElement('div');
+      shift.style.cssText = 'position:absolute;inset:0;transform-style:preserve-3d';
+      shift.appendChild(flight); stage.appendChild(shift);
+    } else stage.appendChild(flight);
+    (parent || document.body).appendChild(stage);
     var animations = [];
     function animate(el, frames, options) { var a = el.animate(frames, options); animations.push(a); return a; }
     var timing = { duration: 1500, easing: SWING, fill: 'both' };
@@ -478,7 +496,7 @@
         ], timing);
       }
     });
-    return { state: state, stage: stage, move: move, animations: animations, animate: animate };
+    return { state: state, stage: stage, shift: shift, move: move, animations: animations, animate: animate };
   }
 
   function closeHomeNow(url, key) {
@@ -576,7 +594,12 @@
         return;
       }
     }
-    var html = document.documentElement, fly = null, landed = false, host = null, extra = [];
+    var html = document.documentElement, fly = null, landed = false, host = null, extra = [], head = null;
+    // Left partway down (the back button with no click on the file first, so
+    // it could not hold the step, see armBack): glide back up from there
+    // first, as closeHome does, a screen at most, then close
+    var rise = Math.max(0, Math.min(shape.scroll || 0, innerHeight));
+    if (rise <= 1) rise = 0;
     scrollTo(0, 0);
     try {
       var root = null, content = null;
@@ -589,7 +612,7 @@
         var holder = document.createElement('div');
         if (shape.head) {
           holder.innerHTML = shape.head.html;
-          var head = holder.firstElementChild;
+          head = holder.firstElementChild;
           setStyle(head, { left: shape.head.x + 'px', top: shape.head.y + 'px', width: shape.head.width + 'px' });
           root.appendChild(head);
           head.querySelectorAll('.char').forEach(function (char, i) {
@@ -603,7 +626,7 @@
           padding: shape.padding, opacity: '1', '--folder': shape.colour, '--edge': shape.edge || '' });
         document.body.appendChild(host);
       }
-      fly = flyClosed(shape, content, root);
+      fly = flyClosed(shape, content, root, rise);
       // boxes that were scrolled on the page, scrolled the same in the copy
       if (content) content.querySelectorAll('[data-left-scroll]').forEach(function (el) {
         var at = el.getAttribute('data-left-scroll').split(',');
@@ -627,7 +650,26 @@
       html.classList.remove('back-label-out');
     }
     fly.move.finished.then(land, land);
-    setTimeout(land, 1800);
+    var glide = 0;
+    if (rise && fly.shift) {
+      var swing = fly.animations.concat(extra);
+      swing.forEach(function (a) { a.pause(); });
+      glide = Math.round(350 + 350 * rise / innerHeight);
+      var timing = { duration: glide, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'backwards' };
+      var up = [{ transform: 'translateY(' + -rise + 'px)' }, { transform: 'none' }];
+      var lift = fly.shift.animate(up, timing);
+      if (head) head.animate(up, timing);
+      // the timer too: a page in the background holds its animations
+      var played = false;
+      var play = function () {
+        if (played || landed) return;
+        played = true;
+        swing.forEach(function (a) { a.play(); });
+      };
+      lift.finished.then(play, play);
+      setTimeout(play, glide + 80);
+    }
+    setTimeout(land, 1800 + glide);
   }
 
   function arriveHome() {
@@ -696,6 +738,7 @@
     ghost.setAttribute('aria-hidden', 'true');
     ghost.tabIndex = -1;
     ghost.style.setProperty('--pc', swap.colour);
+    if (swap.ink) ghost.style.setProperty('--pt', swap.ink);
     ghost.style.pointerEvents = 'none';
     var ghostTab = ghost.querySelector('.folder-tab.is-own');
     ghostTab.textContent = swap.label;
@@ -1107,6 +1150,7 @@
       shape.paper = paper.outerHTML;
       shape.padding = getComputedStyle(page).padding;
       shape.edge = getComputedStyle(page).getPropertyValue('--edge');
+      shape.scroll = scrollY;
       if (head) shape.head = { html: head.outerHTML, x: r.x, y: r.y + scrollY, width: r.width };
       shape.css = Array.from(document.querySelectorAll('style')).map(function (s) { return s.textContent; }).join('\n');
       var shapes = readJSON(FILE_KEY) || {};
