@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../neo.css?v=traverse-10">
+<link rel="stylesheet" href="../neo.css?v=traverse-11">
 <script src="../neo-transition.js?v=traverse-10"></script>
 <script src="../neo-motion.js?v=traverse-10"></script>
 <script src="../neo-select.js"></script>
@@ -176,6 +176,9 @@
 .ddc-zone .neo-select-btn { width: 100%; padding: 9px 12px; }
 .ddc-zone .neo-select-list { width: 100%; }
 .ddc-zone .neo-select-option { white-space: normal; }
+/* the menu drops down as usual, but is cut to the room left in the folder
+   (set when it opens, see the ddc-zone script), so it never runs past the
+   folder's bottom and makes the page longer */
 @media (min-width: 1100px) {
   .ddl-custom {
     display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -419,7 +422,7 @@
         <!-- the side quest: same countdown, but the staff picked the zone -->
         <div class="ddl-custom" id="ddl-custom">
           <h3 class="ddl-sub-title">Wait, my staff made up their own time zone</h3>
-          <p class="block-note">oh but SOME staff are free spirits and like to define their own time zone (respectfully, why), so if your errand says something like "due 18:00 EST" or "midnight UTC+3" just throw it in here and let the math happen</p>
+          <p class="block-note">oh but SOME staff are free spirits and like to define their own time zone, so if your errand says something like "due 18:00 EST" or "midnight UTC+3", throw it in here and let the math happen</p>
 
           <div class="surface surface-input surface-headed">
             <div class="surface-head"><span class="head-mark">&#9654;</span> What the staff said</div>
@@ -826,7 +829,18 @@ function ddcFixedLabel(min) {
   sel.add(sep);
   DDC_FIXED.forEach(min => sel.add(new Option(ddcFixedLabel(min) + (min === -720 ? ' (AoE)' : ''), 'fixed:' + min)));
   sel.value = 'America/New_York';
-  if (window.neoSelect) neoSelect.upgrade(sel);
+  if (!window.neoSelect) return;
+  neoSelect.upgrade(sel);
+  // shorten the menu to what fits above the folder's bottom edge
+  const wrap = sel.closest('.neo-select');
+  const btn = wrap.querySelector('.neo-select-btn');
+  const list = wrap.querySelector('.neo-select-list');
+  btn.addEventListener('click', () => {
+    if (list.hidden) return;
+    const page = document.querySelector('.page');
+    const room = page.getBoundingClientRect().bottom - btn.getBoundingClientRect().bottom - 24;
+    list.style.maxHeight = Math.max(160, Math.min(280, room)) + 'px';
+  });
 })();
 
 // wall-clock time in zone `tz` -> real ms. Named zones may shift offset around

@@ -275,6 +275,9 @@ h1 .char { display: inline-block; animation: char-shutter 0.65s cubic-bezier(.21
 .page {
   --peek-inset: 6px;
   position: relative; isolation: isolate;
+  /* above the footer: its entrance animation leaves a transform on it, which
+     would otherwise paint it over any dropdown hanging off the folder's bottom */
+  z-index: 1;
   perspective: 3000px;
   /* the cover is hinged down the left edge, so only the right-hand corners
      are rounded (Mosby: 0 4px 4px 0); the sheet sits a little in from the
