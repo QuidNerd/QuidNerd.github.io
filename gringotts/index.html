@@ -22,6 +22,9 @@
 .rate-note { border: 1px dashed var(--rule-strong); padding: 10px 12px; margin: 0 0 18px; background: var(--card); }
 .rate-note .line1 { font-family: var(--font-mono); font-size: 0.8rem; text-transform: uppercase; }
 .rate-note .line1 b { background: var(--yellow); border: 1px solid var(--rule); padding: 1px 6px; }
+.rate-note .line1 + .line1 { margin-top: 10px; }
+.rate-note abbr { text-decoration: none; cursor: help; }
+.rate-note .line1 b { white-space: nowrap; }
 .rate-note .line2 { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-dim); margin-top: 6px; line-height: 1.5; }
 
 /* inputs live on the tinted, labelled surface */
@@ -66,6 +69,14 @@
   color: var(--ink-dim); margin-top: 14px;
   border-top: 1px dashed rgba(0,0,0,0.25); padding-top: 11px;
 }
+/* the planner's working, one figure per row: label left, number right */
+.result .sub-rows {
+  display: grid; grid-template-columns: auto auto; justify-content: space-between;
+  column-gap: 16px; row-gap: 4px;
+}
+.result .sub-rows:empty { display: none; }
+.result .sub-rows dt { color: var(--ink-dim); }
+.result .sub-rows dd { margin: 0; text-align: right; color: var(--black); }
 .result .date-line {
   font-family: var(--font-mono); font-size: 0.82rem; margin-top: 12px;
   text-transform: uppercase; color: var(--black);
@@ -214,6 +225,19 @@
   #chapter-2 > .surface { grid-row: 3 / span 2; }
   #chapter-2 > .rate-note { grid-column: 2; grid-row: 3; margin-bottom: 24px; }
   #chapter-2 > .result { grid-row: 4; }
+  /* the converter: its answer is short, so both columns get the same width,
+     the rates card sits top right and the answer under it at its own height
+     instead of stretching to match the inputs */
+  #chapter-1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #chapter-1 > .surface { grid-row: 3 / span 2; align-self: stretch; }
+  #chapter-1 > .rate-note { grid-column: 2; grid-row: 3; margin-bottom: 14px; }
+  #chapter-1 > .result { grid-row: 4; align-self: start; }
+  /* half a sheet is too narrow for three fixed 112px boxes, so here they
+     share the row instead of the third one dropping to a line of its own */
+  #chapter-1 .field-row { flex-wrap: nowrap; }
+  #chapter-1 .field { flex: 1 1 0; min-width: 0; }
+  #chapter-1 .field input { width: 100%; }
+  #chapter-1 .field .caret-hint { display: block; }
 }
 
 @media (max-width: 620px) {
@@ -247,8 +271,7 @@
       <p class="block-note">Because multiplying by 493 was apparently too much</p>
 
       <div class="rate-note">
-        <div class="line1">1 Galleon = <b>17 Sickles</b> = <b>493 Knuts</b></div>
-        <div class="line2">1 Sickle = 29 Knuts, 1 knut = 1 potato peeling</div>
+        <div class="line1"><abbr title="Galleon">1 G</abbr> = <b><abbr title="Sickles">17 S</abbr></b> = <b><abbr title="Knuts">493 K</abbr></b> = <b>493 peels</b></div>
       </div>
 
       <div class="surface surface-input surface-headed">
@@ -266,7 +289,6 @@
         <div class="result-inner">
           <div class="result-tag">That's worth</div>
           <div class="headline" id="pp-result">0 potato peelings</div>
-          <div class="sub-line" id="pp-breakdown"></div>
         </div>
       </div>
     </section>
@@ -322,7 +344,7 @@
           <div class="result-tag">You'll get there in</div>
           <div class="headline" id="ds-result">Set a goal above 0</div>
           <div class="date-line" id="ds-targetdate"></div>
-          <div class="sub-line" id="ds-breakdown"></div>
+          <dl class="sub-line sub-rows" id="ds-breakdown"></dl>
         </div>
       </div>
     </section>
@@ -473,8 +495,16 @@ function calcPeelings() {
   const total = toKnuts(g, s, k);
   neoTick(document.getElementById('pp-result'), total,
     n => n.toLocaleString() + ' potato peeling' + (n === 1 ? '' : 's'));
-  document.getElementById('pp-breakdown').textContent =
-    `${g} Galleon${g===1?'':'s'} + ${s} Sickle${s===1?'':'s'} + ${k} Knut${k===1?'':'s'} = ${total.toLocaleString()} Knuts`;
+}
+
+// fill the planner's working as label / value rows
+function setRows(el, rows) {
+  el.replaceChildren();
+  rows.forEach(function (r) {
+    var dt = document.createElement('dt'); dt.textContent = r[0];
+    var dd = document.createElement('dd'); dd.textContent = r[1];
+    el.append(dt, dd);
+  });
 }
 
 function todayISO() {
@@ -501,15 +531,17 @@ function calcDays() {
   if (goalKnuts <= 0) {
     neoTickText(document.getElementById('ds-result'), 'Set a goal above 0');
     document.getElementById('ds-targetdate').textContent = '';
-    document.getElementById('ds-breakdown').textContent = '';
+    setRows(document.getElementById('ds-breakdown'), []);
     return;
   }
 
   if (remainingKnuts <= 0) {
     neoTickText(document.getElementById('ds-result'), 'Goal already met!');
     document.getElementById('ds-targetdate').textContent = '';
-    document.getElementById('ds-breakdown').textContent =
-      `Goal: ${goalKnuts.toLocaleString()} Knuts  |  Already owned: ${ownedKnuts.toLocaleString()} Knuts`;
+    setRows(document.getElementById('ds-breakdown'), [
+      ['Goal', goalKnuts.toLocaleString() + ' Knuts'],
+      ['Already owned', ownedKnuts.toLocaleString() + ' Knuts'],
+    ]);
     return;
   }
 
@@ -524,8 +556,13 @@ function calcDays() {
   neoTick(document.getElementById('ds-result'), days,
     n => n.toLocaleString() + ' day' + (n === 1 ? '' : 's'));
   document.getElementById('ds-targetdate').innerHTML = `you'll reach your goal on <b>${targetDateStr}</b>`;
-  document.getElementById('ds-breakdown').textContent =
-    `Goal: ${goalKnuts.toLocaleString()} Knuts  |  Already owned: ${ownedKnuts.toLocaleString()} Knuts  |  Remaining: ${remainingKnuts.toLocaleString()} Knuts  |  Earning ${dailySickles} Sickles/day (10 base${staffBonus ? ' + ' + staffBonus + ' staff' : ''}) = ${dailyKnuts.toLocaleString()} Knuts/day  |  ~${weeks} weeks`;
+  setRows(document.getElementById('ds-breakdown'), [
+    ['Goal', goalKnuts.toLocaleString() + ' Knuts'],
+    ['Already owned', ownedKnuts.toLocaleString() + ' Knuts'],
+    ['Still need', remainingKnuts.toLocaleString() + ' Knuts'],
+    ['Per day', dailyKnuts.toLocaleString() + ' Knuts'],
+    ['In weeks', '~' + weeks],
+  ]);
 }
 
 

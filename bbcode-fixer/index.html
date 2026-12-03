@@ -113,6 +113,9 @@
    Tag Check (the checker) and Frontend notes, one tab each, as on the
    other files. #frontend opens the notes directly. */
 .chapter { scroll-margin-top: 96px; }
+/* the block titles sit inside .chapter, so neo.css's ".chapter h2" rule
+   would give them a second underline under the block-head's own one */
+.chapter .block-title { display: inline; padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
 @font-face { font-family: 'Zapfino'; src: url('Zapfino.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'Snell Roundhand'; src: url('Snell_Roundhand.otf') format('opentype'); font-display: swap; }
 @font-face { font-family: 'American Typewriter'; src: url('American_Typewriter.ttf') format('truetype'); font-display: swap; }
@@ -233,11 +236,10 @@
 
     <section class="block" data-c="cyan">
       <div class="block-head">
-        <span class="block-step">1</span>
         <h2 class="block-title">Paste your code</h2>
       </div>
       <div class="surface surface-input surface-headed">
-        <div class="surface-head"><span class="head-mark">&#9654;</span> Step 1 &mdash; paste it here</div>
+        <div class="surface-head"><span class="head-mark">&#9654;</span> Paste it here</div>
         <div class="surface-body">
         <span class="caret-hint"><textarea id="bb-input" placeholder="[table]&#10;[tr]&#10;[td]Cell 1[/td]&#10;[/tr]&#10;[/table]" spellcheck="false"></textarea></span>
         <div class="toolbar">
@@ -250,12 +252,11 @@
 
     <section class="block" data-c="cyan">
       <div class="block-head">
-        <span class="block-step">2</span>
         <h2 class="block-title">How it nests</h2>
       </div>
       <p class="block-note">Click any tag here to trace its pair</p>
       <div class="surface surface-output surface-headed">
-        <div class="surface-head"><span class="head-mark">&#9654;</span> Step 2 &mdash; read the colours</div>
+        <div class="surface-head"><span class="head-mark">&#9654;</span> Read the colours</div>
         <div id="code-wrap">
           <div id="code-output"><div class="code-placeholder">Nothing yet, paste some BBCode above</div></div>
           <svg id="arrow-svg"></svg>
@@ -265,11 +266,10 @@
 
     <section class="block" data-c="cyan">
       <div class="block-head">
-        <span class="block-step">3</span>
         <h2 class="block-title">Results</h2>
       </div>
       <div class="surface surface-headed">
-        <div class="surface-head"><span class="head-mark">&#9654;</span> Step 3 &mdash; what&rsquo;s broken</div>
+        <div class="surface-head"><span class="head-mark">&#9654;</span> What&rsquo;s broken</div>
         <div id="issues-panel" class="verdict"><div class="verdict-bar">Nothing to check yet</div></div>
       </div>
     </section>
