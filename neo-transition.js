@@ -290,8 +290,10 @@
 
   // Cache actual home geometry, not a second set of layout constants. This
   // also lets a file reached through a deep link return to its own folder.
+  var measureHomeNow = null;
   function rememberHome() {
     if (!document.body.classList.contains('home')) return;
+    measureHomeNow = measure;
     function measure() {
       if (document.documentElement.classList.contains('is-picking')) return;
       var targets = Array.from(document.querySelectorAll('a.folder-page[href]')).map(function (sheet) {
@@ -410,6 +412,9 @@
   function flyClosed(s, content, parent, rise) {
     var box = s.box, tab = s.tab, colour = s.colour, target = null;
     rise = rise || 0;
+    // clicked before the hidden home frame recorded its layout: take it
+    // from the frame as it stands now, so the close still lands in place
+    if (!haveHomeLayout()) forceHomeMeasure();
     try {
       var layout = JSON.parse(sessionStorage.getItem(HOME_KEY));
       if (layoutFits(layout)) {
@@ -1176,6 +1181,12 @@
       return layoutFits(JSON.parse(sessionStorage.getItem(HOME_KEY)));
     } catch (_) { return false; }
   }
+  function forceHomeMeasure() {
+    try {
+      var t = measuringHome && measuringHome.contentWindow && measuringHome.contentWindow.neoFileTransition;
+      if (t && t.measureHome) t.measureHome();
+    } catch (_) {}
+  }
   function measureHomeOffscreen() {
     var home = document.querySelector('.topbar-home[href]');
     if (!home || document.body.classList.contains('home') || haveHomeLayout()) return;
@@ -1189,11 +1200,13 @@
     frame.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;border:0;opacity:0;pointer-events:none;' +
       'width:' + innerWidth + 'px;height:' + vh() + 'px';
     frame.src = new URL(home.getAttribute('href'), location.href).href;
-    // it records the layout once its webfonts and folder heights settle,
-    // a few seconds in; drop the frame as soon as that lands
+    // it records the layout as soon as it is laid out, and again once its
+    // webfonts land (they move the stack); drop the frame after that
     var started = Date.now();
     var poll = setInterval(function () {
-      if (!haveHomeLayout() && Date.now() - started < 10000) return;
+      var fontsIn = true;
+      try { fontsIn = frame.contentDocument.fonts.status === 'loaded'; } catch (_) {}
+      if (!(haveHomeLayout() && fontsIn) && Date.now() - started < 10000) return;
       clearInterval(poll);
       frame.remove();
       if (measuringHome === frame) measuringHome = null;
@@ -1201,7 +1214,8 @@
     document.body.appendChild(frame);
   }
   if (!reduce) {
-    addEventListener('load', function () { setTimeout(measureHomeOffscreen, 1600); });
+    // soon after load: a visitor may head home within a second or two
+    addEventListener('load', function () { setTimeout(measureHomeOffscreen, 300); });
     var measureTimer;
     addEventListener('resize', function () {
       clearTimeout(measureTimer);
@@ -1210,5 +1224,6 @@
   }
 
   window.neoFileTransition = { depart: depart, arrive: arrive, fitRail: fitRail, ensureCover: ensureCover,
-    revealRail: revealRail, closeHome: closeHome, arriveHome: arriveHome, rememberHome: rememberHome };
+    revealRail: revealRail, closeHome: closeHome, arriveHome: arriveHome, rememberHome: rememberHome,
+    measureHome: function () { if (measureHomeNow) measureHomeNow(); } };
 })();
