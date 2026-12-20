@@ -96,6 +96,8 @@
   box-shadow: 0 1px 1px rgba(0,0,0,0.08), 0 12px 22px -12px rgba(0,0,0,0.4);
 }
 .bean-timetable { background: var(--card); transform: rotate(-0.8deg); }
+/* room under the paper clip now that the card has no title */
+.bean-card.bean-timetable { padding-top: 36px; }
 .bean-next { background: #fff1a6; transform: rotate(1.2deg); margin-top: 10px; }
 /* a paper clip over the timetable's top edge */
 .bean-clip {
@@ -105,10 +107,6 @@
 .bean-clip::after {
   content: ""; position: absolute; left: 2px; top: 5px; width: 7px; height: 26px;
   border: 2.5px solid #7d7870; border-radius: 7px;
-}
-.bean-card-title {
-  font-family: var(--font-display); font-weight: 800; font-stretch: 72%;
-  font-size: 1.15rem; text-transform: uppercase; letter-spacing: 0; margin: 0 0 10px;
 }
 .bean-rows { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.92rem; }
 .bean-rows th {
@@ -355,7 +353,7 @@
       <div class="block-head">
         <h2 class="block-title">The Bean Clock</h2>
       </div>
-      <p class="block-note">beans drop every 6 hrs, 00:00 / 06:00 / 12:00 / 18:00 french time (with daylight saving time auto-handled), pick your time zone and this thingy will do the math so you don't have to</p>
+      <p class="block-note">beans spawn at 00:00, 06:00, 12:00 and 18:00 in france, choose a time zone to see those times in yours</p>
       <div class="bean-zone-pick">
         <label for="bean-tz">Show times in</label>
         <select id="bean-tz" onchange="beanSetZone(this.value)">
@@ -389,7 +387,6 @@
       <div class="bean-desk">
         <div class="bean-card bean-timetable">
           <span class="bean-clip" aria-hidden="true"></span>
-          <h3 class="bean-card-title">Bean timetable · <span id="bean-zone-fr">CET</span></h3>
           <table class="bean-rows">
             <thead><tr><th>France</th><th id="bean-col-zone">In EST</th><th></th></tr></thead>
             <tbody>
@@ -399,7 +396,7 @@
               <tr data-h="18"><td>18:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
             </tbody>
           </table>
-          <p class="bean-now">now France <span id="bean-now-fr">--:--</span> · <span id="bean-now-alt">--:--</span></p>
+          <p class="bean-now">it's <span id="bean-now-fr">--:--</span> in France, <span id="bean-now-alt">--:--</span></p>
         </div>
         <div class="bean-card bean-next">
           <div class="bean-next-label">Next spawn</div>
@@ -701,7 +698,6 @@ function updateBeanClock() {
   if (!document.getElementById('bean-now-fr')) return;
   const now = new Date();
   const fr = beanZoneParts(now, BEAN_FR_ZONE);
-  const frLabel = beanZoneLabel(BEAN_FR_ZONE, fr.offsetMin);
   const hm = (h, m) => beanPad(h) + ':' + beanPad(m);
   const hmUTC = ms => { const d = new Date(ms); return hm(d.getUTCHours(), d.getUTCMinutes()); };
 
@@ -714,11 +710,12 @@ function updateBeanClock() {
   };
   const nowAlt = beanZoneParts(now, beanAltZone);
   const altLabel = beanZoneLabel(beanAltZone, nowAlt.offsetMin);
+  // "20:06 for you" on the device's own zone, "05:08 MST" on a picked one
+  const altTxt = (time, label) => time + (beanAltZone === 'local' ? ' for you' : ' ' + label);
 
-  document.getElementById('bean-zone-fr').textContent = frLabel;
   document.getElementById('bean-col-zone').textContent = 'In ' + altLabel;
-  document.getElementById('bean-now-fr').textContent = hm(fr.h, fr.mi) + ' ' + frLabel;
-  document.getElementById('bean-now-alt').textContent = hm(nowAlt.h, nowAlt.mi) + ' ' + altLabel;
+  document.getElementById('bean-now-fr').textContent = hm(fr.h, fr.mi);
+  document.getElementById('bean-now-alt').textContent = altTxt(hm(nowAlt.h, nowAlt.mi), altLabel);
 
   // last and next spawn, as French wall-clock times
   const candidates = [];
@@ -755,14 +752,14 @@ function updateBeanClock() {
   // the next card: French time big, picked zone underneath
   const nextAlt = toAlt(next);
   document.getElementById('bean-next-time').textContent = hm(nextH, 0);
-  document.getElementById('bean-next-alt').textContent = frLabel + ' · ' + hmUTC(nextAlt.wallMs) + ' ' + nextAlt.label;
+  document.getElementById('bean-next-alt').textContent = 'in France, ' + altTxt(hmUTC(nextAlt.wallMs), nextAlt.label);
   document.getElementById('bean-next-in').textContent = 'in ' + beanFmtDuration(next - fr.wallMs);
   const pct = Math.max(0, Math.min(100, (fr.wallMs - last) / (next - last) * 100));
   document.getElementById('bean-bar-fill').style.width = pct.toFixed(1) + '%';
   document.getElementById('bean-bar').setAttribute('aria-valuenow', Math.round(pct));
   const lastAlt = toAlt(last);
   document.getElementById('bean-bar-caption').textContent =
-    'last batch ' + hmUTC(last) + ' ' + frLabel + ' (' + hmUTC(lastAlt.wallMs) + ' ' + lastAlt.label + '), ' + beanFmtDuration(fr.wallMs - last) + ' ago';
+    'last batch ' + beanFmtDuration(fr.wallMs - last) + ' ago, ' + hmUTC(last) + ' in France, ' + altTxt(hmUTC(lastAlt.wallMs), lastAlt.label);
 }
 
 (function () {
