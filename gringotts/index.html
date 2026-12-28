@@ -134,7 +134,6 @@
   font-family: var(--font-display); font-weight: 800; font-stretch: 72%;
   font-size: clamp(3rem, 7vw, 4.6rem); line-height: 0.95; margin-top: 6px;
 }
-.bean-next-alt { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); margin-top: 6px; }
 .bean-zone-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 18px 0 0; }
 /* the dropdown fills the row (capped on wide screens) and its menu matches
    the button's width, wrapping long names instead of running off a phone */
@@ -146,10 +145,18 @@
   font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 1.5px;
   text-transform: uppercase; color: var(--ink-dim); font-weight: 700;
 }
-.bean-next-in { font-family: var(--font-mono); font-size: 0.9rem; margin-top: 4px; }
+.bean-next-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bean-next-in { font-family: var(--font-mono); font-size: 0.9rem; white-space: nowrap; }
 .bean-bar { height: 10px; background: rgba(0,0,0,0.12); border-radius: 5px; overflow: hidden; margin-top: 14px; }
 .bean-bar i { display: block; height: 100%; width: 0; background: var(--black); transition: width 1s linear; }
-.bean-bar-caption { font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-dim); margin-top: 6px; }
+/* the bar's two ends: last bean on the left, next bean on the right */
+.bean-ends {
+  display: flex; justify-content: space-between; gap: 12px; margin-top: 8px;
+  font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.45; color: var(--ink-dim);
+}
+.bean-ends b { display: block; font-size: 0.95rem; font-weight: 400; color: var(--black); }
+.bean-ends .is-next { text-align: right; }
+.bean-ends .is-next b { font-weight: 700; }
 @media (max-width: 760px) {
   .bean-desk { grid-template-columns: 1fr; gap: 26px; }
   .bean-next { margin-top: 0; }
@@ -399,12 +406,16 @@
           <p class="bean-now">it's <span id="bean-now-fr">--:--</span> over in france rn, so <span id="bean-now-alt">--:--</span></p>
         </div>
         <div class="bean-card bean-next">
-          <div class="bean-next-label">Next spawn</div>
+          <div class="bean-next-head">
+            <div class="bean-next-label">Next spawn</div>
+            <div class="bean-next-in" id="bean-next-in">in --</div>
+          </div>
           <div class="bean-next-time" id="bean-next-time">--:--</div>
-          <div class="bean-next-alt" id="bean-next-alt">--</div>
-          <div class="bean-next-in" id="bean-next-in">in --</div>
-          <div class="bean-bar" role="progressbar" aria-label="Time since the last batch" aria-valuemin="0" aria-valuemax="100" id="bean-bar"><i id="bean-bar-fill"></i></div>
-          <div class="bean-bar-caption" id="bean-bar-caption">--</div>
+          <div class="bean-bar" role="progressbar" aria-label="Time since the last bean" aria-valuemin="0" aria-valuemax="100" id="bean-bar"><i id="bean-bar-fill"></i></div>
+          <div class="bean-ends">
+            <div>last bean<b id="bean-last-alt">--:--</b><span id="bean-last-fr">--:--</span> france</div>
+            <div class="is-next">next bean<b id="bean-next-alt">--:--</b><span id="bean-next-fr">--:--</span> france</div>
+          </div>
         </div>
       </div>
 
@@ -747,16 +758,17 @@ function updateBeanClock() {
     }
   });
 
-  // the next card: picked zone big, French time underneath
+  // the next card: picked zone big, both ends of the bar in both zones
   const nextAlt = toAlt(next);
   document.getElementById('bean-next-time').textContent = hmUTC(nextAlt.wallMs);
-  document.getElementById('bean-next-alt').textContent = 'which is ' + hm(nextH, 0) + ' in france';
+  document.getElementById('bean-next-alt').textContent = hmUTC(nextAlt.wallMs);
+  document.getElementById('bean-next-fr').textContent = hmUTC(next);
+  document.getElementById('bean-last-alt').textContent = hmUTC(toAlt(last).wallMs);
+  document.getElementById('bean-last-fr').textContent = hmUTC(last);
   document.getElementById('bean-next-in').textContent = 'in ' + beanFmtDuration(next - fr.wallMs);
   const pct = Math.max(0, Math.min(100, (fr.wallMs - last) / (next - last) * 100));
   document.getElementById('bean-bar-fill').style.width = pct.toFixed(1) + '%';
   document.getElementById('bean-bar').setAttribute('aria-valuenow', Math.round(pct));
-  document.getElementById('bean-bar-caption').textContent =
-    'the last beans were ' + beanFmtDuration(fr.wallMs - last).replace(/^(\d+)m$/, '$1 min') + ' ago';
 }
 
 (function () {
