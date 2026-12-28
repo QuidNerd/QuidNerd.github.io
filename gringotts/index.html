@@ -396,7 +396,7 @@
               <tr data-h="18"><td>18:00</td><td class="bean-alt">--:--</td><td class="bean-mark"></td></tr>
             </tbody>
           </table>
-          <p class="bean-now">it's <span id="bean-now-fr">--:--</span> in France, <span id="bean-now-alt">--:--</span></p>
+          <p class="bean-now">it's <span id="bean-now-fr">--:--</span> over in france rn, so <span id="bean-now-alt">--:--</span></p>
         </div>
         <div class="bean-card bean-next">
           <div class="bean-next-label">Next spawn</div>
@@ -710,12 +710,10 @@ function updateBeanClock() {
   };
   const nowAlt = beanZoneParts(now, beanAltZone);
   const altLabel = beanZoneLabel(beanAltZone, nowAlt.offsetMin);
-  // "20:06 for you" on the device's own zone, "05:08 MST" on a picked one
-  const altTxt = (time, label) => time + (beanAltZone === 'local' ? ' for you' : ' ' + label);
 
   document.getElementById('bean-col-zone').textContent = 'In ' + altLabel;
   document.getElementById('bean-now-fr').textContent = hm(fr.h, fr.mi);
-  document.getElementById('bean-now-alt').textContent = altTxt(hm(nowAlt.h, nowAlt.mi), altLabel);
+  document.getElementById('bean-now-alt').textContent = hm(nowAlt.h, nowAlt.mi) + ' ' + (beanAltZone === 'local' ? 'where you are' : altLabel);
 
   // last and next spawn, as French wall-clock times
   const candidates = [];
@@ -749,17 +747,16 @@ function updateBeanClock() {
     }
   });
 
-  // the next card: French time big, picked zone underneath
+  // the next card: picked zone big, French time underneath
   const nextAlt = toAlt(next);
-  document.getElementById('bean-next-time').textContent = hm(nextH, 0);
-  document.getElementById('bean-next-alt').textContent = 'in France, ' + altTxt(hmUTC(nextAlt.wallMs), nextAlt.label);
+  document.getElementById('bean-next-time').textContent = hmUTC(nextAlt.wallMs);
+  document.getElementById('bean-next-alt').textContent = 'which is ' + hm(nextH, 0) + ' in france';
   document.getElementById('bean-next-in').textContent = 'in ' + beanFmtDuration(next - fr.wallMs);
   const pct = Math.max(0, Math.min(100, (fr.wallMs - last) / (next - last) * 100));
   document.getElementById('bean-bar-fill').style.width = pct.toFixed(1) + '%';
   document.getElementById('bean-bar').setAttribute('aria-valuenow', Math.round(pct));
-  const lastAlt = toAlt(last);
   document.getElementById('bean-bar-caption').textContent =
-    'last batch ' + beanFmtDuration(fr.wallMs - last) + ' ago, ' + hmUTC(last) + ' in France, ' + altTxt(hmUTC(lastAlt.wallMs), lastAlt.label);
+    'the last beans were ' + beanFmtDuration(fr.wallMs - last).replace(/^(\d+)m$/, '$1 min') + ' ago';
 }
 
 (function () {
