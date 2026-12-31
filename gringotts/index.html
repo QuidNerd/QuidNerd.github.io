@@ -46,6 +46,16 @@
   height: 1.2em;
 }
 .field.wide input { width: 190px; font-size: 0.9rem; }
+/* a unit written after the box, so the label above can stay short */
+.with-unit { display: flex; align-items: center; gap: 8px; }
+.with-unit abbr { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-dim); text-decoration: none; cursor: help; }
+
+/* the goal menu: its own input card. It has to hang out of the card, which
+   clips by default, and over whatever comes after it */
+.surface-headed.goal-pick { margin-bottom: 18px; overflow: visible; position: relative; z-index: 5; }
+.goal-pick .neo-select { display: block; width: 100%; }
+.goal-pick .neo-select-btn { width: 100%; }
+.goal-pick .neo-select-option { white-space: normal; }
 
 .rule-dotted { width: 100%; border-top: 1px dashed var(--rule-strong); margin: 18px 0; }
 .field-group-label { margin-top: 0; }
@@ -64,24 +74,14 @@
   font-size: clamp(1.5rem, 6.5vw, 2.3rem); line-height: 1.05;
   text-transform: uppercase; letter-spacing: 0; color: var(--black);
 }
-.result .sub-line {
-  font-family: var(--font-mono); font-size: 0.72rem; line-height: 1.7;
-  color: var(--ink-dim); margin-top: 14px;
-  border-top: 1px dashed rgba(0,0,0,0.25); padding-top: 11px;
-}
-/* the planner's working, one figure per row: label left, number right */
-.result .sub-rows {
-  display: grid; grid-template-columns: auto auto; justify-content: space-between;
-  column-gap: 16px; row-gap: 4px;
-}
-.result .sub-rows:empty { display: none; }
-.result .sub-rows dt { color: var(--ink-dim); }
-.result .sub-rows dd { margin: 0; text-align: right; color: var(--black); }
 .result .date-line {
   font-family: var(--font-mono); font-size: 0.82rem; margin-top: 12px;
   text-transform: uppercase; color: var(--black);
 }
 .result .date-line b { background: var(--folder); color: var(--black); padding: 1px 6px; border-radius: 2px; }
+/* the planner's date always takes the second line, in one piece */
+#ds-targetdate b { display: block; width: fit-content; margin-top: 4px; white-space: nowrap; }
+@media (max-width: 620px) { #ds-targetdate b { font-size: 0.68rem; } }
 
 /* THE BEAN CLOCK — two things on the sheet, after Mosby's desk pieces: a
    typed timetable card, paper-clipped, with today's spawns stamped as they
@@ -222,14 +222,18 @@
   .block:has(> .result) > .result {
     grid-column: 2; grid-row: 3 / span 2; align-self: stretch; margin-top: 0;
   }
-  /* the planner's inputs run long, so its reference card moves over to the
-     right as well, above the answer, which fills what is left of that side */
+  /* the planner's inputs run long, so the goal menu and the reference card go
+     on the right as well, above the answer, which fills what is left */
   /* the extra height of the long inputs all goes to the answer's row,
      so nothing opens up under the reference card */
-  #chapter-2 { grid-template-rows: auto auto auto 1fr; }
-  #chapter-2 > .surface { grid-row: 3 / span 2; }
-  #chapter-2 > .rate-note { grid-column: 2; grid-row: 3; margin-bottom: 24px; }
-  #chapter-2 > .result { grid-row: 4; }
+  #chapter-2 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+  #chapter-2 > .surface { grid-row: 3 / span 3; }
+  #chapter-2 > .goal-pick { grid-column: 2; grid-row: 3; margin-bottom: 14px; }
+  #chapter-2 > .rate-note { grid-column: 2; grid-row: 4; margin-bottom: 24px; }
+  #chapter-2 > .result { grid-row: 5; }
   /* the converter: its answer is short, so both columns get the same width,
      the rates card sits top right and the answer under it at its own height
      instead of stretching to match the inputs */
@@ -239,10 +243,10 @@
   #chapter-1 > .result { grid-row: 4; align-self: start; }
   /* half a sheet is too narrow for three fixed 112px boxes, so here they
      share the row instead of the third one dropping to a line of its own */
-  #chapter-1 .field-row { flex-wrap: nowrap; }
-  #chapter-1 .field { flex: 1 1 0; min-width: 0; }
-  #chapter-1 .field input { width: 100%; }
-  #chapter-1 .field .caret-hint { display: block; }
+  :is(#chapter-1, #chapter-2) .field-row { flex-wrap: nowrap; }
+  :is(#chapter-1, #chapter-2) .field { flex: 1 1 0; min-width: 0; }
+  :is(#chapter-1, #chapter-2) .field input { width: 100%; min-width: 0; }
+  :is(#chapter-1, #chapter-2) .field .caret-hint { display: block; }
 }
 
 @media (max-width: 620px) {
@@ -309,15 +313,22 @@
         <div class="line2">Staff receive an extra allowance on top, add it in if it applies to you</div>
       </div>
 
+      <div class="surface surface-input surface-headed goal-pick">
+        <div class="surface-head"><span class="head-mark">&#9654;</span> Saving for a broom?</div>
+        <div class="surface-body">
+          <select id="ds-preset" aria-label="Broom" onchange="pickGoal(this.value)"><option value="">Pick a broom</option></select>
+        </div>
+      </div>
+
       <div class="surface surface-input surface-headed">
         <div class="surface-head"><span class="head-mark">&#9654;</span> Fill in your goal</div>
         <div class="surface-body">
         <div class="subgroup">
           <div class="field-group-label">Your goal</div>
           <div class="field-row">
-            <div class="field"><label>Galleons</label><span class="caret-hint"><input type="number" id="ds-galleons" min="0" value="0" oninput="calcDays()"></span></div>
-            <div class="field"><label>Sickles</label><input type="number" id="ds-sickles" min="0" value="0" oninput="calcDays()"></div>
-            <div class="field"><label>Knuts</label><input type="number" id="ds-knuts" min="0" value="0" oninput="calcDays()"></div>
+            <div class="field"><label>Galleons</label><span class="caret-hint"><input type="number" id="ds-galleons" min="0" value="0" oninput="goalTyped()"></span></div>
+            <div class="field"><label>Sickles</label><input type="number" id="ds-sickles" min="0" value="0" oninput="goalTyped()"></div>
+            <div class="field"><label>Knuts</label><input type="number" id="ds-knuts" min="0" value="0" oninput="goalTyped()"></div>
           </div>
         </div>
 
@@ -337,7 +348,7 @@
         <div class="subgroup">
           <div class="field-group-label">Earning rate &amp; start date</div>
           <div class="field-row">
-            <div class="field"><label>Staff bonus (Sickles/day)</label><input type="number" id="ds-staff" min="0" value="0" oninput="calcDays()"></div>
+            <div class="field"><label for="ds-staff">Staff bonus</label><span class="with-unit"><input type="number" id="ds-staff" min="0" value="0" oninput="calcDays()"><abbr title="Sickles per day">S/day</abbr></span></div>
             <div class="field wide"><label>Starting date</label><input type="date" id="ds-startdate" oninput="calcDays()"></div>
           </div>
         </div>
@@ -349,7 +360,6 @@
           <div class="result-tag">You'll get there in</div>
           <div class="headline" id="ds-result">Set a goal above 0</div>
           <div class="date-line" id="ds-targetdate"></div>
-          <dl class="sub-line sub-rows" id="ds-breakdown"></dl>
         </div>
       </div>
     </section>
@@ -505,19 +515,41 @@ function calcPeelings() {
     n => n.toLocaleString() + ' potato peeling' + (n === 1 ? '' : 's'));
 }
 
-// fill the planner's working as label / value rows
-function setRows(el, rows) {
-  el.replaceChildren();
-  rows.forEach(function (r) {
-    var dt = document.createElement('dt'); dt.textContent = r[0];
-    var dd = document.createElement('dd'); dd.textContent = r[1];
-    el.append(dt, dd);
-  });
-}
-
 function todayISO() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// Quick-pick goals. To add one, add a line: name, Galleons, Sickles.
+const GOAL_PRESETS = [
+  ['Moontrimmer', 123, 9],
+  ['Silver Arrow', 172, 9],
+  ['Autumn Cruise', 172, 16],
+  ['Firebolt', 222, 6],
+];
+(function () {
+  const sel = document.getElementById('ds-preset');
+  GOAL_PRESETS.forEach(([name, g, s], i) => sel.add(new Option(`${name} (${g}G\u00a0${s}S)`, i)));
+  if (window.neoSelect) neoSelect.upgrade(sel);
+})();
+
+function pickGoal(i) {
+  if (i === '') return;
+  const [, g, s] = GOAL_PRESETS[i];
+  const galleons = document.getElementById('ds-galleons');
+  galleons.value = g;
+  document.getElementById('ds-sickles').value = s;
+  document.getElementById('ds-knuts').value = 0;
+  galleons.parentNode.classList.remove('caret-hint');
+  calcDays();
+}
+
+// typing an amount by hand means it is no longer the picked broom's price
+function goalTyped() {
+  const sel = document.getElementById('ds-preset');
+  sel.value = '';
+  if (sel.neoSync) sel.neoSync();
+  calcDays();
 }
 
 function calcDays() {
@@ -539,22 +571,16 @@ function calcDays() {
   if (goalKnuts <= 0) {
     neoTickText(document.getElementById('ds-result'), 'Set a goal above 0');
     document.getElementById('ds-targetdate').textContent = '';
-    setRows(document.getElementById('ds-breakdown'), []);
     return;
   }
 
   if (remainingKnuts <= 0) {
     neoTickText(document.getElementById('ds-result'), 'Goal already met!');
     document.getElementById('ds-targetdate').textContent = '';
-    setRows(document.getElementById('ds-breakdown'), [
-      ['Goal', goalKnuts.toLocaleString() + ' Knuts'],
-      ['Already owned', ownedKnuts.toLocaleString() + ' Knuts'],
-    ]);
     return;
   }
 
   const days = Math.ceil(remainingKnuts / dailyKnuts);
-  const weeks = (days / 7).toFixed(1);
 
   const [year, month, day] = startValue.split('-').map(Number);
   const targetDate = new Date(year, month - 1, day);
@@ -564,13 +590,6 @@ function calcDays() {
   neoTick(document.getElementById('ds-result'), days,
     n => n.toLocaleString() + ' day' + (n === 1 ? '' : 's'));
   document.getElementById('ds-targetdate').innerHTML = `you'll reach your goal on <b>${targetDateStr}</b>`;
-  setRows(document.getElementById('ds-breakdown'), [
-    ['Goal', goalKnuts.toLocaleString() + ' Knuts'],
-    ['Already owned', ownedKnuts.toLocaleString() + ' Knuts'],
-    ['Still need', remainingKnuts.toLocaleString() + ' Knuts'],
-    ['Per day', dailyKnuts.toLocaleString() + ' Knuts'],
-    ['In weeks', '~' + weeks],
-  ]);
 }
 
 
